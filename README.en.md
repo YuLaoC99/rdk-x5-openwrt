@@ -85,13 +85,10 @@ The on-board Ethernet port is **LAN only**. Uplink is WiFi STA; a USB gigabit NI
 
 ## Known limitations
 
-| Symptom                                    | Cause                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `fw4` / `nft` / SQM / offload unavailable  | vendor kernel lacks `NF_TABLES_INET` and `NFT_SET_*`; LuCI firewall **config page has no effect** |
-| `eth0` reports 100 Mbit                    | vendor MAC driver misreads PHY; link is actually 1 Gbit (165 Mbit measured)                       |
-| Wireless page shows no associated stations | AIC driver has no `dump_station` in STA mode; use `iw dev wan0 link` (AP mode is fine)            |
-| `opkg update` takes ~90 s                  | pulling 6 indexes over WiFi uplink                                                                |
-| Soft reboot kills the board                | miniboot cannot re-init the SD card; power-cycle                                                  |
+| Symptom                                   | Cause                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `fw4` / `nft` / SQM / offload unavailable | vendor kernel lacks `NF_TABLES_INET` and `NFT_SET_*`; LuCI firewall **config page has no effect** |
+| Soft reboot kills the board               | miniboot cannot re-init the SD card; power-cycle                                                  |
 
 Build instructions: [docs/BUILD.md](docs/BUILD.md) (Chinese). Flashing guide: [docs/FLASHING.md](docs/FLASHING.md) (Chinese).
 

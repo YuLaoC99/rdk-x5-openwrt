@@ -80,7 +80,7 @@ sha256sum -c checksums.txt
 4. 插卡上电 → `http://192.168.10.1`（root / 88888888）
 5. LuCI「网络 → 无线 → wan_sta」填自家 SSID / 密码，或 `wifi-connect "SSID" "密码"`
 
-详细步骤与救砖：[docs/FLASHING.md](docs/FLASHING.md)；常见问题：[docs/FAQ.md](docs/FAQ.md)。
+详细步骤与救砖：[刷写指南](https://github.com/YuLaoC99/rdk-x5-openwrt/blob/main/docs/FLASHING.md)；常见问题：[FAQ](https://github.com/YuLaoC99/rdk-x5-openwrt/blob/main/docs/FAQ.md)。
 
 ## 完整变更历史
 
