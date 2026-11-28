@@ -1,0 +1,23 @@
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config globals 'globals'
+	option packet_steering '1'
+
+# br-lan 由 S09 rdk-modules 预建；netifd 只接管配 IP。
+# 禁止加 config device 段！加了 netifd 会走坏路径删桥 → NO_DEVICE。
+# 没有 wan 段：上游是 WiFi STA（rdk-sta），eth0/USB 网卡都是 LAN（rdk-lan 桥入）。
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.10.1'
+	option netmask '255.255.255.0'
+	option delegate '0'
+
+# 上游 = WiFi STA（设备 wan0 由 wireless 配置创建并绑定到本接口）
+config interface 'wan'
+	option device 'wan0'
+	option proto 'dhcp'

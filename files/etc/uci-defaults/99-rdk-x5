@@ -1,0 +1,58 @@
+#!/bin/sh
+# 首次启动执行一次
+set -u
+
+# ---- 基本系统
+uci set system.@system[0].hostname='rdk-x5'
+uci set system.@system[0].timezone='CST-8'
+uci set system.@system[0].zonename='Asia/Shanghai'
+uci commit system
+
+# ---- root 密码（构建会清空 shadow，烤进这里免得每次烧卡后手写）
+# 88888888 的 MD5-crypt hash
+sed -i 's|^root:[^:]*:|root:$1$qbICNuwE$nlLn9GzflB7FHR.BtMIgi/:|' /etc/shadow 2>/dev/null
+
+# ---- LuCI 中文界面（.lmo 已由 rootfs-extra 烤入；这里只是切默认语言）
+uci set luci.main.lang='zh_cn'
+uci commit luci
+
+# ---- uhttpd CGI 超时放宽（默认 60s）：软件包页的 opkg update 经 WiFi 上游
+# 要跑 ~90s，60s 超时会掐断 CGI → 前端报 SyntaxError: Unexpected end of JSON input
+uci set uhttpd.main.script_timeout='300'
+uci commit uhttpd
+
+# ---- DHCP：netifd 已能正常管理 lan（打了补丁的 netifd），交回标准 dhcp 段
+uci set dhcp.lan=dhcp
+uci set dhcp.lan.interface='lan'
+uci set dhcp.lan.start='100'
+uci set dhcp.lan.limit='150'
+uci set dhcp.lan.leasetime='12h'
+uci set dhcp.lan.dhcpv4='server'
+uci commit dhcp
+
+# ---- dnsmasq 上游 DNS
+uci set dhcp.@dnsmasq[0].server='223.5.5.5'
+uci add_list dhcp.@dnsmasq[0].server='119.29.29.29'
+uci set dhcp.@dnsmasq[0].rebind_protection='0'
+uci set dhcp.@dnsmasq[0].cachesize='1000'
+uci commit dhcp
+
+# ---- fw4 依赖 nf_tables，厂商内核没有；NAT 由 rdk-nat 用 iptables 完成
+for svc in firewall odhcpd; do
+	[ -x "/etc/init.d/$svc" ] && /etc/init.d/$svc stop 2>/dev/null
+	[ -x "/etc/init.d/$svc" ] && /etc/init.d/$svc disable 2>/dev/null
+done
+
+# ---- 转发
+sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
+grep -q '^net.ipv4.ip_forward' /etc/sysctl.conf 2>/dev/null \
+	|| echo 'net.ipv4.ip_forward=1' >> /etc/sysctl.conf
+
+# ---- 服务自启
+# 无线（STA+AP）已全部由 netifd 无线接管（/etc/config/wireless），
+# rdk-sta / wifi-rdk 均退役为救援脚本，不自启；
+for s in rdk-crc rdk-modules rdk-firewall rdk-lan rdk-nat; do
+	[ -x "/etc/init.d/$s" ] && /etc/init.d/$s enable 2>/dev/null
+done
+
+exit 0

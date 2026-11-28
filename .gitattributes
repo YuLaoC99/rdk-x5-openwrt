@@ -1,0 +1,14 @@
+# 一行规则：文本文件在仓库与工作区统一用 LF
+# 原因：files/ 与 tools/ 里的 shell 脚本要拿到 Linux 上构建，
+# CRLF 会让 make-image.sh 报 "$'\r': command not found" / pipefail 错。
+* text=auto eol=lf
+
+# 二进制文件，禁止任何换行转换
+*.lmo binary
+*.ipk binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+rootfs-extra/sbin/netifd binary
+rootfs-extra/usr/sbin/xtables-legacy-multi binary

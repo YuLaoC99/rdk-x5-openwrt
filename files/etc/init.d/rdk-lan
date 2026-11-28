@@ -1,0 +1,31 @@
+#!/bin/sh /etc/rc.common
+# br-lan 兜底：netifd 没配地址时自己配，把有线网卡全部桥进来
+# 上游是 WiFi STA，所以 eth0 也是 LAN（v4 的「跳过 eth0」已废弃）
+START=98
+
+start() {
+	ip link show br-lan >/dev/null 2>&1 || ip link add name br-lan type bridge 2>/dev/null
+	ip link set br-lan up 2>/dev/null
+
+	if ! ip -4 addr show br-lan 2>/dev/null | grep -q 'inet '; then
+		ip addr add 192.168.10.1/24 dev br-lan 2>/dev/null
+		logger -t rdk-lan "fallback: assigned 192.168.10.1/24 to br-lan"
+	fi
+
+	# 无线省电全关：wlan0(AP) 的省电状态会拖累整个射频的收发调度，
+	# 造成 STA ping 上游 40~200ms 的抖动（实测关闭后 avg 43.5→7.6ms）
+	iw dev wlan0 set power_save off 2>/dev/null
+	iw dev wan0 set power_save off 2>/dev/null
+
+	# eth* + usb* + wlan*（wlan0=AP）全部桥入。
+	# 教训：netifd 对外部桥（无 config device 段）的端口添加也有缺口，
+	# 迁移 AP 进 uci 后它不会自动把 wlan0 加进 br-lan → DHCP 广播到不了
+	# dnsmasq → 手机卡在获取 IP。wan0 是 STA，名字不匹配 wlan*，不会被桥。
+	for d in /sys/class/net/eth* /sys/class/net/usb* /sys/class/net/wlan*; do
+		[ -e "$d" ] || continue
+		n=$(basename "$d")
+		ip link set "$n" up 2>/dev/null
+		ip link set "$n" master br-lan 2>/dev/null
+		logger -t rdk-lan "bridged $n into br-lan"
+	done
+}

@@ -1,0 +1,56 @@
+#!/bin/sh /etc/rc.common
+# 厂商内核模块加载：必须在 network(20) 之前
+START=09
+
+start() {
+	K=/lib/modules/$(uname -r)/kernel
+
+	# 网桥：先加载模块，再把 br-lan 提前建出来（否则 netifd 会报 NO_DEVICE）
+	insmod $K/net/bridge/bridge.ko 2>/dev/null
+	ip link show br-lan >/dev/null 2>&1 || ip link add name br-lan type bridge 2>/dev/null
+
+	# WiFi
+	insmod $K/net/rfkill/rfkill.ko 2>/dev/null
+	insmod $K/net/wireless/cfg80211.ko 2>/dev/null
+	insmod $K/drivers/net/wireless/aic8800/aic8800_bsp/aic8800_bsp.ko 2>/dev/null
+	insmod $K/drivers/net/wireless/aic8800/aic8800_fdrv/aic8800_fdrv.ko 2>/dev/null
+	# 删掉驱动默认建的 wlan0，netifd 无线接管后按 wireless 配置自建 wan0
+	# （两个 netdev 共存时 AIC 偶发抽风，保持只有一个；wifi-rdk 手动开 AP 时会自建）
+	iw dev wlan0 del 2>/dev/null || true
+	# netifd 拉起的 wpa_supplicant 以 network 用户跑，控制目录必须提前建好并归属它，
+	# 否则 supplicant 绑定失败 → wan0 永远建不出来（这是 netifd 无线接管的关键前提）
+	mkdir -p /var/run/wpa_supplicant
+	chown network:network /var/run/wpa_supplicant
+
+	# NAT 依赖链：crc32c -> defrag -> conntrack -> nat -> iptable_nat -> xt_*
+	# libcrc32c 是 nf_conntrack 的隐藏依赖（rdk-crc S08 也加载它，双保险）
+	for m in \
+		lib/libcrc32c.ko \
+		net/ipv4/netfilter/nf_defrag_ipv4.ko \
+		net/ipv6/netfilter/nf_defrag_ipv6.ko \
+		net/netfilter/nf_conntrack.ko \
+		net/netfilter/nf_nat.ko \
+		net/ipv4/netfilter/iptable_nat.ko \
+		net/netfilter/xt_nat.ko \
+		net/netfilter/xt_MASQUERADE.ko \
+		net/netfilter/xt_conntrack.ko ; do
+		if [ ! -e "$K/$m" ]; then
+			logger -t rdk-modules "missing module: $m"
+			continue
+		fi
+		insmod "$K/$m" 2>/dev/null || logger -t rdk-modules "insmod failed: $m"
+	done
+
+	# USB 网卡（有线 LAN）：开机全量加载，插上即用（无设备时空载无害）。
+	# 教训：交接文档里的 rdk-usb(S97) 从未存在过，v10 之前只加载 usbnet+r8152，
+	# AX88179 插上只枚举不驱动 → 无 netdev、网卡灯不亮。
+	# 顺序按依赖：usbnet 先行，cdc_ether 先于 cdc_ncm
+	for m in usbnet cdc_ether cdc_ncm rndis_host \
+		ax88179_178a r8152 r8153_ecm dm9601 asix smsc75xx smsc95xx lan78xx; do
+		insmod $K/drivers/net/usb/$m.ko 2>/dev/null || true
+	done
+
+	# CPU 保持默认 schedutil：曾试锁 performance 档，实测对转发延迟无增益
+	# （板直连网关 ping 6.5ms vs 7.6ms，同级），却让 8 核空载满频发烫(61°C)，故不锁频。
+	# 延迟优化的真正大头是无线省电关闭（见 rdk-lan）。
+}

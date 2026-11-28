@@ -1,0 +1,6 @@
+# rdk-x5-openwrt v10-r8 发布资产校验（2026-11-28，稳定版，无 Docker）
+# 平台：RDK X5 / aarch64 / OpenWrt 24.10.2 r28739 / 内核 6.1.83
+# 压缩包 SHA256：
+20981b87ab79ecbec61eb617fa2fa392bf67023c1ab9912f50b9608b7084fc6c  rdk-x5-openwrt-v10-router-20261128.img.xz
+# 解压后镜像 rdk-x5-openwrt-v10-router-20261128.img 的 SHA256（1,346,371,584 字节）：
+# fb43d52b7086964eed3b5c8f9368d6c7383dcfe98436f7c476cc3066bf8f356c

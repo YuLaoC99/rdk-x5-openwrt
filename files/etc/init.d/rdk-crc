@@ -1,0 +1,8 @@
+#!/bin/sh /etc/rc.common
+# S08：libcrc32c 必须在 nf_conntrack 之前加载，否则 NAT 表起不来
+# （v5/v6 镜像里漏了这个脚本，nf_conntrack 因缺 crc32c 符号静默失败）
+START=08
+
+start() {
+	insmod /lib/modules/$(uname -r)/kernel/lib/libcrc32c.ko 2>/dev/null
+}

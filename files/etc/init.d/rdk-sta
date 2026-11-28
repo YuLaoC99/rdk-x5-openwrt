@@ -1,0 +1,26 @@
+#!/bin/sh /etc/rc.common
+# WiFi STA 做 WAN：连上游、取地址、拉起 NAT
+# 注意：这块 AIC8800 关联后可能把 wlan0 改名成 phyX-sta0，所以全程动态探测接口名
+START=96
+
+start() {
+	ip link set wlan0 up 2>/dev/null
+	iw dev wlan0 set type managed 2>/dev/null
+	wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant-rdk.conf 2>/dev/null
+
+	n=0
+	while [ $n -lt 10 ]; do
+		sleep 2
+		iw dev 2>/dev/null | grep -q 'ssid' && break
+		n=$((n + 1))
+	done
+
+	STA=$(iw dev 2>/dev/null | sed -n 's/^[[:space:]]*Interface //p' | head -1)
+	if [ -n "$STA" ]; then
+		udhcpc -i "$STA" -b -t 5 >/dev/null 2>&1
+		logger -t rdk-sta "sta=$STA dhcp requested"
+	fi
+
+	sleep 1
+	/etc/init.d/rdk-nat start 2>/dev/null
+}

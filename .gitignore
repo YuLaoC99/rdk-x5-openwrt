@@ -1,0 +1,35 @@
+# ---- 构建产物与镜像（体积大，走 Release 附件，不进 git）----
+out/
+*.img
+*.img.xz
+*.img.gz
+*.img.bz2
+
+# ---- 第三方原件（版权归厂商/OpenWrt，不入库）----
+vendor-firmware/
+openwrt-24.10.2-*.img.gz
+rdk-x5-ubuntu22-*.img.xz
+
+# ---- 构建中间件 ----
+.cache/
+.drv/
+.wsl/
+build/*.tgz
+build/*.ipk
+build/board-push/
+build/luci-debug/docker/
+nul
+
+# ---- 本地归档（r9 Docker 实验材料，187MB，不发布）----
+attic/
+
+# ---- 内部资料（含内网地址/账号，不对外发布）----
+HANDOFF.md
+AI提示词.txt
+0[0-4]-*.md
+
+# ---- 系统垃圾 ----
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

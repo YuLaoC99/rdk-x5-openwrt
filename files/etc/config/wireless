@@ -1,0 +1,35 @@
+config wifi-device 'radio0'
+	option type 'mac80211'
+	# 用 path 绑定 SDIO 设备（OpenWrt 标准方式）。
+	# 教训：之前用 macaddr 匹配，`wifi config` 探测按 path 找不到已有配置，
+	# 每次开机自动追加幽灵 radio1（OpenWrt 默认 SSID、disabled）→ LuCI 读它的
+	# 数据拿到 null → 首页报 TypeError: Cannot read properties of null (reading 'wifi')
+	option path 'platform/soc/35000000.hsio_apb/35030000.sdhci/mmc_host/mmc2/mmc2:390b/mmc2:390b:1'
+	option band '5g'
+	option channel 'auto'
+	option htmode 'HT80'
+	option country 'CN'
+	option disabled '0'
+
+# netifd 无线接管：vif 固定名 wan0，绑定 network 'wan'，IP/DHCP 由 netifd 管理
+# （LuCI 概览能看到 wan 接口卡；前提：S09 里已建好 /var/run/wpa_supplicant 且属主 network）
+config wifi-iface 'wan_sta'
+	option device 'radio0'
+	option ifname 'wan0'
+	option network 'wan'
+	option mode 'sta'
+	option encryption 'psk2'
+	option ssid 'xxx'
+	option key '88888888'
+
+# 下游 AP：netifd 接管（原来由 wifi-rdk 的独立 hostapd 跑 /etc/hostapd-rdk.conf，
+# LuCI 完全看不到；迁进 uci 后无线页可直接改 SSID/密码/开关）。
+# 信道跟随 radio0（当前与 STA 同在 149），AIC 支持同 phy 双 vif 并发
+config wifi-iface 'ap'
+	option device 'radio0'
+	option ifname 'wlan0'
+	option network 'lan'
+	option mode 'ap'
+	option encryption 'psk2'
+	option ssid 'RDK-X5-AP'
+	option key '88888888'

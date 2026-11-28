@@ -1,0 +1,43 @@
+#!/bin/sh /etc/rc.common
+# 基础防火墙：厂商内核没有 nf_tables（fw4 不可用），用 iptables-legacy 手写
+# 原则：LAN(br-lan) 全放行；WAN(wan0) 只留 DHCP/ICMP，其余新入站拒绝；
+#       FORWARD 默认 DROP，放行规则由 rdk-nat(S99) 按实际出口添加。
+# 注意：br-lan 内部（有线↔AP 客户端）是二层桥接，不经 FORWARD 链，不受影响。
+START=60
+
+start() {
+	# ---- INPUT：LAN 管理面 + 已建连接
+	iptables -C INPUT -i lo -j ACCEPT 2>/dev/null \
+		|| iptables -A INPUT -i lo -j ACCEPT
+
+	iptables -C INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null \
+		|| iptables -A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+	iptables -C INPUT -i br-lan -j ACCEPT 2>/dev/null \
+		|| iptables -A INPUT -i br-lan -j ACCEPT
+
+	# ---- INPUT：WAN 侧只留 DHCP 续约与 ICMP 诊断
+	iptables -C INPUT -i wan0 -p udp --sport 67 --dport 68 -j ACCEPT 2>/dev/null \
+		|| iptables -A INPUT -i wan0 -p udp --sport 67 --dport 68 -j ACCEPT
+
+	iptables -C INPUT -i wan0 -p icmp -j ACCEPT 2>/dev/null \
+		|| iptables -A INPUT -i wan0 -p icmp -j ACCEPT
+
+	iptables -C INPUT -i wan0 -j DROP 2>/dev/null \
+		|| iptables -A INPUT -i wan0 -j DROP
+
+	# ---- FORWARD 默认收紧（桥内流量不经此链）
+	iptables -P FORWARD DROP 2>/dev/null || true
+
+	logger -t rdk-firewall "wan ingress restricted, forward policy DROP"
+}
+
+stop() {
+	iptables -D INPUT -i wan0 -j DROP 2>/dev/null
+	iptables -D INPUT -i wan0 -p icmp -j ACCEPT 2>/dev/null
+	iptables -D INPUT -i wan0 -p udp --sport 67 --dport 68 -j ACCEPT 2>/dev/null
+	iptables -D INPUT -i br-lan -j ACCEPT 2>/dev/null
+	iptables -D INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null
+	iptables -D INPUT -i lo -j ACCEPT 2>/dev/null
+	iptables -P FORWARD ACCEPT 2>/dev/null
+}

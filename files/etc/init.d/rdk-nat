@@ -1,0 +1,33 @@
+#!/bin/sh /etc/rc.common
+# NAT：按默认路由动态识别出口做 MASQUERADE
+# 上游可能是 wan0（WiFi STA）或 eth0，绝不能写死。
+# S99 开机时可能还没有默认路由（wan 租约未到）——此时直接退出，不加兜底规则，
+# 等 hotplug.d/iface/30-rdk-nat 在 wan ifup 时再补（v9 冷启动踩过 eth0 残留规则）。
+# 出口变化时清理其它接口上的旧 MASQUERADE。
+START=99
+
+start() {
+	sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
+
+	WAN=$(ip route 2>/dev/null | awk '/^default/{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+	[ -n "$WAN" ] || { logger -t rdk-nat "no default route yet, skip"; return 0; }
+	logger -t rdk-nat "wan=$WAN"
+
+	for r in $(iptables -t nat -S POSTROUTING 2>/dev/null | grep -oE '\-o [a-zA-Z0-9_]+' | cut -d' ' -f2 | sort -u); do
+		[ "$r" = "$WAN" ] || iptables -t nat -D POSTROUTING -o "$r" -j MASQUERADE 2>/dev/null
+	done
+
+	iptables -t nat -C POSTROUTING -o $WAN -j MASQUERADE 2>/dev/null \
+		|| iptables -t nat -A POSTROUTING -o $WAN -j MASQUERADE
+
+	iptables -C FORWARD -i br-lan -o $WAN -j ACCEPT 2>/dev/null \
+		|| iptables -A FORWARD -i br-lan -o $WAN -j ACCEPT
+
+	iptables -C FORWARD -i $WAN -o br-lan -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null \
+		|| iptables -A FORWARD -i $WAN -o br-lan -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+}
+
+stop() {
+	WAN=$(ip route 2>/dev/null | awk '/^default/{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+	iptables -t nat -D POSTROUTING -o $WAN -j MASQUERADE 2>/dev/null
+}

@@ -1,0 +1,6 @@
+#!/bin/sh
+# WAN 拿到地址后重新确认 NAT 规则（幂等）
+[ "$ACTION" = "ifup" ] || exit 0
+[ "$INTERFACE" = "wan" ] || exit 0
+sleep 1
+/etc/init.d/rdk-nat start 2>/dev/null

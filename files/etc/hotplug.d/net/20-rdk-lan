@@ -1,0 +1,17 @@
+#!/bin/sh
+# 网卡热插拔兜底：eth*/wlan* 自动桥进 br-lan。
+# eth0 开机由 rdk-lan 桥入（这里跳过防重复）；wlan0 是 AP（netifd 接管后
+# 不会自动把 vif 桥进外部网桥，rdk-lan S98 开机桥一次 + 这里兜底热插拔）；
+# wan0 是 STA 上游，名字不匹配 wlan*，不会被桥。
+[ "$ACTION" = "add" ] || exit 0
+case "$INTERFACE" in
+	eth*|wlan*) ;;
+	*) exit 0 ;;
+esac
+[ "$INTERFACE" = "eth0" ] && exit 0
+
+sleep 2
+ip link show br-lan >/dev/null 2>&1 || exit 0
+ip link set "$INTERFACE" up 2>/dev/null
+ip link set "$INTERFACE" master br-lan 2>/dev/null
+logger -t rdk-lan "bridged $INTERFACE into br-lan"

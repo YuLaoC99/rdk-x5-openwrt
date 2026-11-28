@@ -1,0 +1,29 @@
+#!/bin/sh
+# 一键切换上游 WiFi：wifi-connect <SSID> <密码>
+#
+# netifd 无线接管后，改 uci 的 wireless.wan_sta 并重跑 wifi up 即可：
+# netifd 会重建 wan0、跑 supplicant 关联，DHCP/IP 由 network wan 处理。
+# 等待约 30s 后回报 wan 状态（失败时 netifd 会继续重试，可稍后再查 ifstatus wan）。
+
+[ -n "$1" ] && [ -n "$2" ] || { echo "用法: wifi-connect SSID 密码"; exit 1; }
+
+uci set wireless.wan_sta.ssid="$1"
+uci set wireless.wan_sta.key="$2"
+uci commit wireless
+wifi up >/dev/null 2>&1
+
+n=0
+while [ $n -lt 12 ]; do
+	sleep 2
+	ifstatus wan 2>/dev/null | grep -q '"up": true' && break
+	n=$((n + 1))
+done
+
+if ifstatus wan 2>/dev/null | grep -q '"up": true'; then
+	logger -t wifi-connect "switched to ssid=$1, wan up"
+else
+	logger -t wifi-connect "switched to ssid=$1, wan not up yet"
+fi
+
+/etc/init.d/rdk-nat start 2>/dev/null
+ifstatus wan | head -8
