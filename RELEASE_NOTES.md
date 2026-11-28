@@ -66,8 +66,6 @@ sha256sum -c checksums.txt
 |---|---|
 | **不能用 `reboot`** | 软件重启会掉进 xmodem 恢复模式。断电 3 秒再上电 |
 | `fw4` / `nft` / SQM / offload 不可用 | 厂商内核缺 `NF_TABLES_INET` / `NFT_SET_*`；LuCI 防火墙**配置页改了不生效**，真实规则在 `rdk-firewall` / `rdk-nat` |
-| `eth0` 显示 100M | 厂商驱动读 PHY 误报，实际千兆（实测 165 Mbps） |
-| 无线页「已连接站点」为空 | AIC 驱动 STA 模式无 `dump_station`，用 `iw dev wan0 link`；AP 模式正常 |
 | 不含 Docker | r9 的 Docker 集成实验因 `dockerd` 启动参数缺陷未验收，本版回退到无 Docker |
 | 上游 WiFi SSID 是占位符 `xxx` | 首次使用必须自己改，否则无外网 |
 | 出厂密码 `88888888` | 首次登录请立即 `passwd` 修改 |
@@ -93,7 +91,6 @@ sha256sum -c checksums.txt
 | v10 r1–r6 | AP+STA 并发、防火墙、USB 驱动、AP 迁 uci、端口桥接、延迟调优、概览补丁 |
 | v10 r7 | 软件包页更新失败修复（CGI 超时） |
 | **v10 r8** | **回退 CPU 锁频，本发布版** |
-| v10 r9 | Docker 集成（实验，未发布） |
 
 ## 致谢
 
